@@ -1,21 +1,37 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { SHIPPED_SYSTEMS } from '../data/portfolioData';
 import { trackSystemSelect, trackSystemModalClose } from '../utils/analytics';
 
-export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
-  const [modalSystem, setModalSystem] = useState(null);
+import OrderTrace from './OrderTrace';
+
+export default function SystemsBento({ onAsk, selectedSystemId, onSelectSystem }) {
+  const modalSystem = SHIPPED_SYSTEMS.find(system => system.id === selectedSystemId);
+  const dialogRef = useRef(null);
+  const source = useRef('hero');
+
+  useEffect(() => {
+    if (!modalSystem) return;
+    const dialog = dialogRef.current;
+    const overflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = 'hidden';
+    trackSystemSelect(modalSystem.id, modalSystem.title, source.current);
+    return () => {
+      dialog.close();
+      document.body.style.overflow = overflow;
+    };
+  }, [modalSystem]);
 
   const handleOpenDetail = (system) => {
-    trackSystemSelect(system.id, system.title, 'bento_card');
-    setModalSystem(system);
-    if (onSelectSystem) onSelectSystem(system.id);
+    source.current = 'bento_card';
+    onSelectSystem(system.id);
   };
 
   const handleCloseDetail = () => {
-    if (modalSystem) {
-      trackSystemModalClose(modalSystem.id);
-    }
-    setModalSystem(null);
+    trackSystemModalClose(modalSystem.id);
+    source.current = 'hero';
+    dialogRef.current.close();
+    onSelectSystem(null);
   };
 
   return (
@@ -38,14 +54,10 @@ export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
           [ ARCHITECTURAL NODES // SILICON IC SPECIFICATION ]
         </div>
         <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight text-white leading-[1.1]">
-          The throughput that mere{' '}
-          <span className="font-serif italic font-normal text-4xl sm:text-6xl text-neonCyan">
-            templates
-          </span>{' '}
-          cannot buy.
+          Explore the systems I've shipped.
         </h2>
-        <p className="mt-4 text-zinc-400 text-sm sm:text-base max-w-2xl leading-relaxed font-sans">
-          Boilerplate breaks at scale. Production traffic craves deterministic control. Below are 8 core deployed systems featuring custom database partitioning, asynchronous queue workers, cryptographic handshakes, and sub-40ms latency budgets.
+        <p className="mt-4 text-zinc-400 text-sm sm:text-base max-w-2xl leading-relaxed">
+          Follow a Shopify order through Ojas, explore how UrbanNest separates tenant data, or inspect the architecture behind each project.
         </p>
       </div>
 
@@ -211,13 +223,14 @@ export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
                     ))}
                   </div>
 
-                  <span
+                  <button
+                    aria-label={`Explore ${sys.title}`}
                     className="font-semibold flex items-center gap-1.5 transition-transform group-hover:translate-x-1"
                     style={{ color: sys.accentColor }}
                   >
                     <span>INSPECT SPECS</span>
                     <span>↗</span>
-                  </span>
+                  </button>
                 </div>
               </div>
             </article>
@@ -227,9 +240,9 @@ export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
 
       {/* Architectural Spec Deep-Dive Modal */}
       {modalSystem && (
-        <div
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
-          onClick={handleCloseDetail}
+        <dialog ref={dialogRef} aria-labelledby="project-title" onCancel={event => { event.preventDefault(); handleCloseDetail(); }}
+          className="project-dialog m-auto w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-transparent text-white backdrop:bg-black/85 backdrop:backdrop-blur-sm"
+          onClick={event => { if (event.target === event.currentTarget) handleCloseDetail(); }}
         >
           <div
             className="bg-[#0b0b12] border border-white/20 max-w-3xl w-full p-6 sm:p-8 relative max-h-[90vh] overflow-y-auto shadow-2xl rounded-xl"
@@ -243,11 +256,12 @@ export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
 
             <button
               onClick={handleCloseDetail}
-              className="absolute top-5 right-5 text-zinc-400 hover:text-white font-mono text-xs px-2.5 py-1 rounded bg-white/5 border border-white/10 hover:border-white cursor-pointer transition-all"
+              className="block ml-auto mb-3 relative z-10 text-zinc-400 hover:text-white font-mono text-xs px-2.5 py-1 rounded bg-white/5 border border-white/10 hover:border-white cursor-pointer transition-all"
             >
               [ ESC / CLOSE ]
             </button>
 
+            <button onClick={() => onAsk(modalSystem.id)} className="mb-3 text-sm text-cyan-200 underline">Ask about this project</button>
             {/* Header */}
             <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase mb-2">
               <span
@@ -259,7 +273,7 @@ export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
               <span className="text-zinc-400">{modalSystem.statusBadge}</span>
             </div>
 
-            <h3 className="text-2xl sm:text-4xl font-bold font-display text-white tracking-tight">
+            <h3 id="project-title" className="text-2xl sm:text-4xl font-bold font-display text-white tracking-tight">
               {modalSystem.title}
             </h3>
 
@@ -267,7 +281,7 @@ export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
               {modalSystem.description}
             </p>
 
-            {/* Live Terminal Replay */}
+            {modalSystem.id === 'ojas' ? <OrderTrace /> : (
             <div className="mt-6 p-4 rounded-lg bg-black/90 border border-white/15 font-mono text-xs shadow-inner">
               <div className="text-[10px] text-zinc-500 uppercase tracking-widest mb-2 pb-1 border-b border-white/10">
                 ACTIVE PIPELINE EXECUTION TRACE
@@ -284,6 +298,8 @@ export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
               </div>
             </div>
 
+            )}
+
             {/* 3 Performance Telemetry Pillars */}
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
               {modalSystem.highlights.map((h, hi) => (
@@ -298,7 +314,7 @@ export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
             </div>
 
             {/* Architectural Engineering Pillars */}
-            <div className="mt-6 border border-white/10 rounded-lg p-4 sm:p-5 bg-white/[0.02]">
+            <div tabIndex={-1} id="project-architecture" className="mt-6 border border-white/10 rounded-lg p-4 sm:p-5 bg-white/[0.02]">
               <div className="font-mono text-xs text-white font-semibold mb-3 tracking-wider flex items-center gap-2">
                 <span className="text-neonCyan">▪</span>
                 <span>ARCHITECTURAL HIGHLIGHTS &amp; RESILIENCE STRATEGY</span>
@@ -344,7 +360,7 @@ export default function SystemsBento({ selectedSystemId, onSelectSystem }) {
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
     </section>
   );

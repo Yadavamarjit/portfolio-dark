@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import AskPanel from './components/AskPanel';
+import AssistantOrb from './components/AssistantOrb';
 import Navbar from './components/Navbar';
 import HeroNodeGraph from './components/HeroNodeGraph';
 import CapabilityTicker from './components/CapabilityTicker';
@@ -15,36 +17,13 @@ import { trackContactModalOpen, trackNodeGraphClick } from './utils/analytics';
 
 export default function App() {
   useAnalyticsTracker();
+  const [assistant, setAssistant] = useState(null);
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [selectedSystemId, setSelectedSystemId] = useState(null);
 
-  const handleSelectSystem = (nodeId) => {
-    trackNodeGraphClick(nodeId);
-    // Map node id to system id
-    const systemMap = {
-      'node-ojas': 'ojas',
-      'node-urbannest': 'urbannest',
-      'node-sso': 'sso',
-      'node-jarvis': 'jarvis',
-      'node-fastship': 'fastship',
-      'node-ekyc': 'ekyc',
-      'node-notification': 'ojas',
-      'node-microsite': 'urbannest',
-      'node-askamar': 'askamar',
-      'node-stockscope': 'stockscope',
-      'node-infra': 'urbannest',
-      'node-revo': 'fastship',
-    };
-    const sysId = systemMap[nodeId] || 'urbannest';
-    setSelectedSystemId(sysId);
-
-    const el = document.getElementById(`system-${sysId}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } else {
-      const sec = document.getElementById('systems');
-      if (sec) sec.scrollIntoView({ behavior: 'smooth' });
-    }
+  const handleSelectSystem = (systemId) => {
+    trackNodeGraphClick(`node-${systemId}`);
+    setSelectedSystemId(systemId);
   };
 
   const handleOpenContact = (source = 'direct') => {
@@ -54,6 +33,13 @@ export default function App() {
 
   return (
     <div className="bg-[#060606] text-[#F4F4F5] min-h-screen selection:bg-white selection:text-black">
+      {assistant && <AskPanel projectId={assistant.projectId}
+        onClose={() => setAssistant(null)}
+        onProject={id => { setAssistant(null); setSelectedSystemId(id); }} />}
+      <button type="button" className="assistant-launcher" onClick={() => setAssistant({})} aria-haspopup="dialog" aria-label="Ask Amarjit">
+        <AssistantOrb />
+        <span className="assistant-launcher-label" aria-hidden="true">Ask Amarjit</span>
+      </button>
       {/* Top Fixed Navbar */}
       <Navbar onOpenContact={() => handleOpenContact('navbar')} />
 
@@ -71,6 +57,7 @@ export default function App() {
           {/* Content sections with clean elevator corridor clearance on desktop */}
           <div className="pr-0 lg:pr-24">
             <SystemsBento
+              onAsk={projectId => setAssistant({ projectId })}
               selectedSystemId={selectedSystemId}
               onSelectSystem={setSelectedSystemId}
             />
